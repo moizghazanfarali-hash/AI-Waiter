@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  # MongoDB database service
+  mongodb:
+    image: mongo:latest
+    container_name: waiter_mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: waiter_db
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - waiter_network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # FastAPI application service
+  app:
+    build: .
+    container_name: waiter_app
+    ports:
+      - "8000:8000"
+    environment:
+      MONGO_URL: mongodb://admin:password@mongodb:27017
+      DB_NAME: waiter_db
+      GROQ_API_KEY: ${GROQ_API_KEY}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - waiter_network
+    volumes:
+      - ./templates:/app/templates
+      - ./:/app
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
+
+networks:
+  waiter_network:
+    driver: bridge
